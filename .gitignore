@@ -1,0 +1,31 @@
+# 构建产物
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# 本地数据与日志
+data/
+logs/
+*.log
+
+# IDEA / Eclipse
+.idea/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+
+# VS Code
+.vscode/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 密钥：API Key 绝对不能提交
+.env
+*.local.yml
+application-local.yml
+secrets.properties
+.codeartsdoer/
