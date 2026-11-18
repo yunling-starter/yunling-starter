@@ -4,6 +4,11 @@
 # 默认使用 h2 配置：零安装、开箱即用，适合第 1—7 周开发。
 # 第 8 周部署前，把 spring.profiles.active 改成 mysql。
 # ============================================================
+llm:
+  base-url: https://api.deepseek.com
+  model: deepseek-chat
+  api-key: ${DEEPSEEK_API_KEY:}
+  timeout-seconds: 60
 
 server:
   port: 8080

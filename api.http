@@ -1,0 +1,10 @@
+### 健康检查
+GET http://localhost:8080/api/health
+
+### 对话
+POST http://localhost:8080/api/chat
+Content-Type: application/json
+
+{
+  "question": "三天两夜大理怎么玩"
+}
