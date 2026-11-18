@@ -1,31 +1,28 @@
 package com.kmu.yunling.controller;
 
-import com.kmu.yunling.service.LlmClient;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import com.kmu.yunling.service.ChatResult;
+import com.kmu.yunling.service.ChatService;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
 public class ChatController {
 
-    private final LlmClient llmClient;
+    private final ChatService chatService;
 
-    public ChatController(LlmClient llmClient) {
-        this.llmClient = llmClient;
+    public ChatController(ChatService chatService) {
+        this.chatService = chatService;
     }
 
     @PostMapping("/chat")
-    public Map<String, Object> chat(@RequestBody Map<String, String> body) {
+    public Map<String, Object> chat(@RequestBody Map<String, Object> body) {
 
-        long start = System.currentTimeMillis();
+        String question = body.get("question") == null
+                ? "" : String.valueOf(body.get("question")).trim();
 
-        String question = body.getOrDefault("question", "").trim();
         if (question.isEmpty()) {
             Map<String, Object> err = new LinkedHashMap<>();
             err.put("code", 400);
@@ -33,14 +30,37 @@ public class ChatController {
             return err;
         }
 
-        String answer = llmClient.chat(question);
+        Long conversationId = null;
+        Object rawId = body.get("conversationId");
+        if (rawId != null) {
+            try {
+                conversationId = Long.valueOf(String.valueOf(rawId).trim());
+            } catch (NumberFormatException e) {
+                Map<String, Object> err = new LinkedHashMap<>();
+                err.put("code", 400);
+                err.put("message", "conversationId 必须是数字");
+                return err;
+            }
+        }
 
-        Map<String, Object> resp = new LinkedHashMap<>();
-        resp.put("question", question);
-        resp.put("answer", answer);
-        resp.put("citations", List.of());
-        resp.put("latencyMs", System.currentTimeMillis() - start);
-        resp.put("costYuan", 0.0);
-        return resp;
+        try {
+            ChatResult result = chatService.chat(conversationId, question);
+
+            Map<String, Object> resp = new LinkedHashMap<>();
+            resp.put("conversationId", result.conversationId());
+            resp.put("title", result.title());
+            resp.put("question", result.question());
+            resp.put("answer", result.answer());
+            resp.put("citations", java.util.List.of());
+            resp.put("latencyMs", result.latencyMs());
+            resp.put("costYuan", 0.0);
+            return resp;
+
+        } catch (IllegalArgumentException e) {
+            Map<String, Object> err = new LinkedHashMap<>();
+            err.put("code", 404);
+            err.put("message", e.getMessage());
+            return err;
+        }
     }
 }
