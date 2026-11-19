@@ -13,10 +13,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-@Service//让spring创建这个对象放进容器，chatcontroller才能注入它
+@Service
 public class LlmClient {
 
     private static final Logger log = LoggerFactory.getLogger(LlmClient.class);
@@ -27,15 +29,12 @@ public class LlmClient {
     private final String baseUrl;
     private final String model;
     private final Duration timeout;
-    //final表示【构造完就不能改】。密钥这种东西绝对不该在运行中被改掉。
 
     public LlmClient(ObjectMapper objectMapper,
                      @Value("${llm.api-key:}") String apiKey,
                      @Value("${llm.base-url:https://api.deepseek.com}") String baseUrl,
                      @Value("${llm.model:deepseek-chat}") String model,
                      @Value("${llm.timeout-seconds:60}") int timeoutSeconds) {
-        //@Value("${llm.api-key:}") = 去 application.yml 找 llm.api-key，找不到就给空串。 而 yml 里那个值又是从环境变量来的。所以链路是：环境变量 → yml → 这里的字段。
-        //ObjectMapper 是 Spring Boot 自带的 JSON 工具，不用自己 new。
         this.objectMapper = objectMapper;
         this.apiKey = apiKey;
         this.baseUrl = baseUrl;
@@ -47,6 +46,10 @@ public class LlmClient {
     }
 
     public String chat(String question) {
+        return chat(null, question);
+    }
+
+    public String chat(String systemPrompt, String userPrompt) {
 
         if (apiKey == null || apiKey.isBlank()) {
             log.warn("DEEPSEEK_API_KEY 未设置");
@@ -54,11 +57,17 @@ public class LlmClient {
         }
 
         try {
-            Map<String, Object> payload = Map.of(
-                    "model", model,
-                    "messages", List.of(Map.of("role", "user", "content", question)),
-                    "stream", false
-            );
+            List<Map<String, String>> messages = new ArrayList<>();
+            if (systemPrompt != null && !systemPrompt.isBlank()) {
+                messages.add(Map.of("role", "system", "content", systemPrompt));
+            }
+            messages.add(Map.of("role", "user", "content", userPrompt));
+
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("model", model);
+            payload.put("messages", messages);
+            payload.put("stream", false);
+            payload.put("temperature", 0.3);
             String json = objectMapper.writeValueAsString(payload);
 
             HttpRequest request = HttpRequest.newBuilder()
