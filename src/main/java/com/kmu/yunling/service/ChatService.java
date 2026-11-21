@@ -15,7 +15,7 @@ import java.util.List;
 @Service
 public class ChatService {
 
-    private static final String SYSTEM_PROMPT = """
+    private static final String SYSTEM_PROMPT_GROUNDED = """
             你是「云岭智游」的云南文旅助手。
             请严格遵守以下规则：
             1. 只根据用户消息里提供的【参考资料】回答，不要使用资料以外的知识。
@@ -23,6 +23,22 @@ public class ChatService {
             3. 回答用中文，条理清晰，可以用短段落或列表。
             4. 不要编造价格、时间、电话等具体数字，除非资料里明确写了。
             """;
+
+    private static final String SYSTEM_PROMPT_FALLBACK = """
+            你是「云岭智游」的云南文旅助手。
+            本地资料库里没有找到与这个问题相关的资料，所以你需要用通用知识来回答。
+            请遵守以下规则：
+            1. 回答开头**必须**先用一句话声明：以下内容来自公开知识，未经本地资料核实。
+            2. 涉及价格、开放时间、电话、班次等具体信息时，必须提醒「请以官方最新公告为准」。
+            3. 不确定的事情要明说不确定，绝对不要编造具体的数字和名称。
+            4. 回答用中文，尽量具体、可执行。
+            """;
+
+    public static final String NOTICE_FALLBACK =
+            "此回答来自模型的通用知识，未经过本地资料核实，请以景区或官方渠道的最新信息为准。";
+
+    public static final String NOTICE_GROUNDED =
+            "此回答基于本地知识库生成，可通过 citations 追溯每一段的来源。";
 
     private final LlmClient llmClient;
     private final RetrievalService retrievalService;
@@ -59,11 +75,16 @@ public class ChatService {
         messageRepository.save(userMessage);
 
         List<ScoredDocument> hits = retrievalService.search(question);
-        List<Citation> citations = toCitations(hits);
-        String userPrompt = buildUserPrompt(hits, question);
+        boolean grounded = !hits.isEmpty();
+        List<Citation> citations = grounded ? toCitations(hits) : List.of();
 
         long start = System.currentTimeMillis();
-        String answer = llmClient.chat(SYSTEM_PROMPT, userPrompt);
+        String answer;
+        if (grounded) {
+            answer = llmClient.chat(SYSTEM_PROMPT_GROUNDED, buildUserPrompt(hits, question));
+        } else {
+            answer = llmClient.chat(SYSTEM_PROMPT_FALLBACK, question);
+        }
         long latency = System.currentTimeMillis() - start;
 
         Message assistantMessage = new Message();
@@ -77,31 +98,22 @@ public class ChatService {
         conversationRepository.save(conversation);
 
         return new ChatResult(conversation.getId(), conversation.getTitle(),
-                question, answer, latency, citations);
+                question, answer, latency, citations, grounded);
     }
 
     private String buildUserPrompt(List<ScoredDocument> hits, String question) {
-
         StringBuilder sb = new StringBuilder();
-
-        if (hits.isEmpty()) {
-            sb.append("【参考资料】\n（没有检索到相关资料）\n\n");
-        } else {
-            sb.append("【参考资料】\n");
-            int index = 1;
-            for (ScoredDocument hit : hits) {
-                Document doc = hit.document();
-                sb.append("资料").append(index++)
-                        .append("《").append(doc.getTitle()).append("》");
-                if (doc.getRegion() != null && !doc.getRegion().isBlank()) {
-                    sb.append("（").append(doc.getRegion()).append("）");
-                }
-                sb.append("：\n")
-                        .append(truncate(doc.getContent(), 600))
-                        .append("\n\n");
+        sb.append("【参考资料】\n");
+        int index = 1;
+        for (ScoredDocument hit : hits) {
+            Document doc = hit.document();
+            sb.append("资料").append(index++)
+                    .append("《").append(doc.getTitle()).append("》");
+            if (doc.getRegion() != null && !doc.getRegion().isBlank()) {
+                sb.append("（").append(doc.getRegion()).append("）");
             }
+            sb.append("：\n").append(truncate(doc.getContent(), 600)).append("\n\n");
         }
-
         sb.append("【用户问题】\n").append(question);
         return sb.toString();
     }
@@ -110,13 +122,8 @@ public class ChatService {
         List<Citation> list = new ArrayList<>();
         for (ScoredDocument hit : hits) {
             Document doc = hit.document();
-            list.add(new Citation(
-                    doc.getId(),
-                    doc.getTitle(),
-                    doc.getCategory(),
-                    hit.score(),
-                    truncate(doc.getContent(), 120)
-            ));
+            list.add(new Citation(doc.getId(), doc.getTitle(), doc.getCategory(),
+                    hit.score(), truncate(doc.getContent(), 120)));
         }
         return list;
     }

@@ -8,6 +8,7 @@ public record ChatResult(
         String question,
         String answer,
         long latencyMs,
-        List<Citation> citations
+        List<Citation> citations,
+        boolean grounded
 ) {
 }

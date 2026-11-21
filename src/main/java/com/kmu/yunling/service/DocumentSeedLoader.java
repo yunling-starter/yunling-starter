@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 public class DocumentSeedLoader implements CommandLineRunner {
@@ -29,22 +30,38 @@ public class DocumentSeedLoader implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
 
-        long existing = documentRepository.count();
-        if (existing > 0) {
-            log.info("知识库已有 {} 篇文档，跳过初始化", existing);
-            return;
-        }
-
         ClassPathResource resource = new ClassPathResource("seed/documents.json");
         if (!resource.exists()) {
-            log.warn("没找到 seed/documents.json，知识库为空");
+            log.warn("没找到 seed/documents.json，知识库保持不变");
             return;
         }
 
+        List<Document> docs;
         try (InputStream in = resource.getInputStream()) {
-            List<Document> docs = objectMapper.readValue(in, new TypeReference<List<Document>>() { });
-            documentRepository.saveAll(docs);
-            log.info("已导入 {} 篇示例文档，可以用 /api/chat 测试检索了", docs.size());
+            docs = objectMapper.readValue(in, new TypeReference<List<Document>>() { });
         }
+
+        int added = 0;
+        int updated = 0;
+
+        for (Document incoming : docs) {
+            Optional<Document> existing = documentRepository.findByTitle(incoming.getTitle());
+
+            if (existing.isPresent()) {
+                Document target = existing.get();
+                target.setCategory(incoming.getCategory());
+                target.setRegion(incoming.getRegion());
+                target.setSourceUrl(incoming.getSourceUrl());
+                target.setContent(incoming.getContent());
+                documentRepository.save(target);
+                updated++;
+            } else {
+                documentRepository.save(incoming);
+                added++;
+            }
+        }
+
+        log.info("知识库同步完成：新增 {} 篇，更新 {} 篇，当前共 {} 篇",
+                added, updated, documentRepository.count());
     }
 }

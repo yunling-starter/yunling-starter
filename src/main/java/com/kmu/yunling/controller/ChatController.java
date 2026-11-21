@@ -51,7 +51,11 @@ public class ChatController {
             resp.put("title", result.title());
             resp.put("question", result.question());
             resp.put("answer", result.answer());
-            resp.put("citations", result.citations());     // 原来写死成 List.of()
+            resp.put("citations", result.citations());
+            resp.put("grounded", result.grounded());
+            resp.put("notice", result.grounded()
+                    ? ChatService.NOTICE_GROUNDED
+                    : ChatService.NOTICE_FALLBACK);// 原来写死成 List.of()
             resp.put("latencyMs", result.latencyMs());
             resp.put("costYuan", 0.0);
             return resp;
