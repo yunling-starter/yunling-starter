@@ -1,20 +1,47 @@
-### 1 健康检查
-GET http://localhost:8080/api/health
+### 1 健康检查（每次测试前先点这个）
+GET http://127.0.0.1:8080/api/health
 
-### 2 新会话
-POST http://localhost:8080/api/chat
+### 2 冒烟1 玉龙雪山
+POST http://127.0.0.1:8080/api/chat
 Content-Type: application/json
 
-{"question": "三天两夜大理怎么玩"}
+{"question": "玉龙雪山有几条索道"}
 
-### 3 续会话（把 1 换成上一步返回的 conversationId）
-POST http://localhost:8080/api/chat
+### 3 冒烟2 大理古城
+POST http://127.0.0.1:8080/api/chat
 Content-Type: application/json
 
-{"question": "那住宿呢", "conversationId": 1}
+{"question": "大理古城有什么好玩的"}
 
-### 4 会话列表
-GET http://localhost:8080/api/conversations
+### 4 冒烟3 云南美食
+POST http://127.0.0.1:8080/api/chat
+Content-Type: application/json
 
-### 5 会话详情
-GET http://localhost:8080/api/conversations/1/messages
+{"question": "云南有什么好吃的"}
+
+### 5 冒烟4 昆明到丽江
+POST http://127.0.0.1:8080/api/chat
+Content-Type: application/json
+
+{"question": "怎么从昆明去丽江"}
+
+### 6 冒烟5 香格里拉海拔
+POST http://127.0.0.1:8080/api/chat
+Content-Type: application/json
+
+{"question": "香格里拉海拔高吗"}
+
+### 7 冒烟6 知识库外（应返回 0 条引用）
+POST http://127.0.0.1:8080/api/chat
+Content-Type: application/json
+
+{"question": "哈尔滨冰雪大世界门票多少钱"}
+
+### 8 冒烟7 知识库外（应返回 0 条引用）
+POST http://127.0.0.1:8080/api/chat
+Content-Type: application/json
+
+{"question": "量子计算机的原理"}
+
+### 9 会话列表
+GET http://127.0.0.1:8080/api/conversations

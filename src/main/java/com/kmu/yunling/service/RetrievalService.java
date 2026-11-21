@@ -38,6 +38,7 @@ public class RetrievalService {
             Map.entry("怎么去", "交通"),
             Map.entry("怎么从", "交通"),
             Map.entry("怎么到", "交通"),
+            Map.entry("怎么走", "交通"),
             Map.entry("如何去", "交通"),
             Map.entry("自驾", "交通"),
             Map.entry("动车", "交通"),

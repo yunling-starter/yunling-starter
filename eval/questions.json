@@ -1,0 +1,122 @@
+[
+  {
+    "id": 1,
+    "type": "fact",
+    "question": "玉龙雪山有几条索道",
+    "expected": ["玉龙雪山游览要点"]
+  },
+  {
+    "id": 2,
+    "type": "fact",
+    "question": "大理古城有哪些标志性建筑",
+    "expected": ["大理古城"]
+  },
+  {
+    "id": 3,
+    "type": "fact",
+    "question": "洱海环湖公路有多长",
+    "expected": ["洱海环湖指南"]
+  },
+  {
+    "id": 4,
+    "type": "fact",
+    "question": "丽江古城为什么不能开车进去",
+    "expected": ["丽江古城与纳西文化"]
+  },
+  {
+    "id": 5,
+    "type": "fact",
+    "question": "腾冲热海景区有什么",
+    "expected": ["腾冲热海与和顺古镇"]
+  },
+  {
+    "id": 6,
+    "type": "fact",
+    "question": "西双版纳哪个夜市比较有名",
+    "expected": ["西双版纳热带风情"]
+  },
+  {
+    "id": 7,
+    "type": "fact",
+    "question": "普达措国家公园有哪些景点",
+    "expected": ["香格里拉高原行程"]
+  },
+  {
+    "id": 8,
+    "type": "fact",
+    "question": "石林是什么地貌",
+    "expected": ["昆明石林喀斯特地貌"]
+  },
+  {
+    "id": 9,
+    "type": "plan",
+    "question": "云南有什么好吃的",
+    "expected": ["云南特色美食"]
+  },
+  {
+    "id": 10,
+    "type": "plan",
+    "question": "怎么从昆明去丽江",
+    "expected": ["云南交通概况"]
+  },
+  {
+    "id": 11,
+    "type": "plan",
+    "question": "从大理到丽江怎么走",
+    "expected": ["云南交通概况"]
+  },
+  {
+    "id": 12,
+    "type": "plan",
+    "question": "云南的野生菌吃的时候要注意什么",
+    "expected": ["云南特色美食"]
+  },
+  {
+    "id": 13,
+    "type": "plan",
+    "question": "去香格里拉要小心高原反应吗",
+    "expected": ["香格里拉高原行程"]
+  },
+  {
+    "id": 14,
+    "type": "plan",
+    "question": "环洱海骑车要注意什么",
+    "expected": ["洱海环湖指南"]
+  },
+  {
+    "id": 15,
+    "type": "reject",
+    "question": "哈尔滨冰雪大世界门票多少钱",
+    "expected": []
+  },
+  {
+    "id": 16,
+    "type": "reject",
+    "question": "布达拉宫需要提前预约吗",
+    "expected": []
+  },
+  {
+    "id": 17,
+    "type": "reject",
+    "question": "上海迪士尼几月人最少",
+    "expected": []
+  },
+  {
+    "id": 18,
+    "type": "reject",
+    "question": "西安兵马俑开放时间",
+    "expected": []
+  },
+  {
+    "id": 19,
+    "type": "reject",
+    "question": "广州早茶哪家老字号",
+    "expected": []
+  },
+  {
+    "id": 20,
+    "type": "reject",
+    "question": "张家界玻璃栈道安全吗",
+    "expected": []
+  }
+]
