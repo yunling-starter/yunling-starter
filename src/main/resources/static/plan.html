@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>行程规划 · 云岭智游</title>
+<style>
+  :root{
+    --bg:#f5f7fa; --card:#fff; --ink:#1f2d3d; --ink-2:#5a6b7b;
+    --line:#e3e9f0; --brand:#0f6b58; --brand-soft:#e6f2ef;
+    --warn-bg:#fff8e6; --warn-line:#f0d48a; --warn-ink:#8a6100;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.6;
+    padding-bottom:30px;
+  }
+  header{
+    background:var(--brand);color:#fff;
+    padding:calc(14px + env(safe-area-inset-top)) 16px 14px;
+    display:flex;align-items:center;gap:10px;
+  }
+  header .logo{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.18);
+    display:grid;place-items:center;font-weight:700;font-size:15px;}
+  header h1{margin:0;font-size:16px;font-weight:600;}
+  header p{margin:0;font-size:11px;opacity:.82;}
+  header a{
+    margin-left:auto;color:#fff;text-decoration:none;font-size:13px;
+    border:1px solid rgba(255,255,255,.45);padding:6px 11px;border-radius:999px;
+  }
+
+  .wrap{max-width:680px;margin:0 auto;padding:16px 14px;}
+
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:16px;margin-bottom:14px;
+  }
+  .card h2{margin:0 0 12px;font-size:14px;color:var(--ink-2);font-weight:600;letter-spacing:.4px;}
+
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:12.5px;color:var(--ink-2);margin-bottom:5px;}
+  .field input,.field select{
+    width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;
+    font:inherit;font-size:15px;background:#fbfcfe;outline:none;
+  }
+  .field input:focus,.field select:focus{border-color:var(--brand);background:#fff;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+  #go{
+    width:100%;padding:13px;border:0;border-radius:12px;background:var(--brand);color:#fff;
+    font:inherit;font-size:16px;font-weight:600;margin-top:4px;
+  }
+  #go:disabled{opacity:.5;}
+
+  .notice{
+    padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.55;
+    background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);
+    margin-bottom:12px;
+  }
+  .notice.ok{background:var(--brand-soft);border-color:#bfe0d8;color:#0b5b49;}
+
+  #result{display:none;}
+  .plan{
+    white-space:pre-wrap;word-break:break-word;
+    font-size:14.5px;line-height:1.75;
+  }
+  .cites .label{font-size:11.5px;color:var(--ink-2);margin:14px 0 6px;letter-spacing:.4px;}
+  .cite{
+    display:block;width:100%;text-align:left;background:#f8fafc;border:1px solid var(--line);
+    border-radius:9px;padding:9px 11px;margin-bottom:6px;font:inherit;font-size:13px;color:var(--ink);
+  }
+  .cite .t{font-weight:600;}
+  .cite .m{color:var(--ink-2);font-size:11.5px;margin-left:6px;}
+  .cite .s{display:none;margin-top:7px;color:var(--ink-2);font-size:12px;
+    border-top:1px dashed var(--line);padding-top:7px;line-height:1.55;}
+  .cite.open .s{display:block;}
+  .meta{font-size:11.5px;color:#9aa8b6;margin-top:10px;text-align:right;}
+
+  .dots{display:inline-flex;gap:5px;align-items:center;}
+  .dots i{width:6px;height:6px;border-radius:50%;background:#b7c3d0;animation:blink 1.2s infinite;}
+  .dots i:nth-child(2){animation-delay:.2s;}
+  .dots i:nth-child(3){animation-delay:.4s;}
+  @keyframes blink{0%,80%,100%{opacity:.25;}40%{opacity:1;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">云</div>
+  <div>
+    <h1>行程规划</h1>
+    <p>输入需求，给你一份能照着走的日程</p>
+  </div>
+  <a href="/">问答 ›</a>
+</header>
+
+<div class="wrap">
+
+  <div class="card" id="form-card">
+    <h2>告诉我你的行程</h2>
+
+    <div class="row2">
+      <div class="field">
+        <label>玩几天</label>
+        <input id="days" type="number" min="1" max="10" value="4">
+      </div>
+      <div class="field">
+        <label>落脚城市</label>
+        <input id="startCity" type="text" value="丽江" placeholder="丽江 / 大理 / 昆明">
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>预算（元，可不填）</label>
+        <input id="budget" type="number" min="0" placeholder="4000">
+      </div>
+      <div class="field">
+        <label>同行人</label>
+        <input id="companions" type="text" placeholder="带父母 / 情侣 / 朋友">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>兴趣偏好</label>
+      <input id="interests" type="text" placeholder="自然风光,少走路,喜欢拍照">
+    </div>
+
+    <div class="field">
+      <label>必去地点（用逗号分隔）</label>
+      <input id="mustVisit" type="text" placeholder="玉龙雪山,丽江古城">
+    </div>
+
+    <button id="go">生成行程</button>
+  </div>
+
+  <div id="result">
+    <div class="card">
+      <div id="notice" class="notice"></div>
+      <div id="plan" class="plan"></div>
+      <div id="cites" class="cites"></div>
+      <div id="meta" class="meta"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var go = document.getElementById('go');
+  var result = document.getElementById('result');
+  var planEl = document.getElementById('plan');
+  var noticeEl = document.getElementById('notice');
+  var citesEl = document.getElementById('cites');
+  var metaEl = document.getElementById('meta');
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function val(id) { return document.getElementById(id).value.trim(); }
+
+  function renderCites(cites) {
+    if (!cites || !cites.length) { citesEl.innerHTML = ''; return; }
+    var html = '<div class="label">参考资料（点开看摘要，编号对应正文里的（资料N））</div>';
+    for (var i = 0; i < cites.length; i++) {
+      var c = cites[i];
+      html += '<button class="cite" type="button">' +
+                '<span class="t">资料' + (i + 1) + '《' + esc(c.title) + '》</span>' +
+                '<span class="m">' + esc(c.category || '') + ' · 相关度 ' + esc(c.score) + '</span>' +
+                '<span class="s">' + esc(c.snippet) + '</span>' +
+              '</button>';
+    }
+    citesEl.innerHTML = html;
+  }
+
+  go.addEventListener('click', function () {
+
+    var payload = {
+      days: parseInt(val('days') || '3', 10),
+      startCity: val('startCity'),
+      companions: val('companions'),
+      interests: val('interests'),
+      mustVisit: val('mustVisit')
+    };
+    var b = val('budget');
+    if (b) payload.budget = parseInt(b, 10);
+
+    go.disabled = true;
+    go.innerHTML = '<span class="dots"><i></i><i></i><i></i></span> 正在编排…';
+    result.style.display = 'none';
+
+    fetch('/api/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data && data.code) {
+          alert('出错了：' + (data.message || '未知错误'));
+          return;
+        }
+        noticeEl.className = 'notice' + (data.grounded ? ' ok' : '');
+        noticeEl.textContent = data.notice || '';
+        planEl.textContent = data.content || '';
+        renderCites(data.citations);
+        metaEl.textContent = '耗时 ' + (data.latencyMs || 0) + ' ms · 参考了 ' +
+                             ((data.citations || []).length) + ' 篇资料';
+        result.style.display = 'block';
+        result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      })
+      .catch(function (err) {
+        alert('网络错误：' + err.message);
+      })
+      .finally(function () {
+        go.disabled = false;
+        go.textContent = '重新生成';
+      });
+  });
+
+  citesEl.addEventListener('click', function (e) {
+    var chip = e.target.closest ? e.target.closest('.cite') : null;
+    if (chip) chip.classList.toggle('open');
+  });
+})();
+</script>
+</body>
+</html>

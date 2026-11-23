@@ -18,6 +18,19 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 大模型客户端。
+ *
+ * 这一版新增 chatWithHistory：支持带历史对话的调用。
+ *
+ * 大模型的 messages 数组长这样：
+ *   [ {role:system,   content:"你是……"},
+ *     {role:user,     content:"大理怎么玩"},
+ *     {role:assistant,content:"大理可以……"},
+ *     {role:user,     content:"那住宿呢"} ]      ← 模型看到前面两轮，才知道"那"指大理
+ *
+ * 没有历史时，模型每一轮都是「失忆」的 —— 这也是之前「多轮是假的」的原因。
+ */
 @Service
 public class LlmClient {
 
@@ -45,11 +58,42 @@ public class LlmClient {
                 .build();
     }
 
+    /** 最简形式：只发一个问题，不设系统提示词，不带历史。 */
     public String chat(String question) {
-        return chat(null, question);
+        return chatWithHistory(null, List.of(), question);
     }
 
+    /** 带系统提示词、不带历史。行程规划用它。 */
     public String chat(String systemPrompt, String userPrompt) {
+        return chatWithHistory(systemPrompt, List.of(), userPrompt);
+    }
+
+    /**
+     * 完整形式：系统提示词 + 历史对话 + 当前问题。
+     *
+     * @param systemPrompt 规则和角色，可以是 null
+     * @param history      历史消息（已经按时间正序排好），不传就传 List.of()
+     * @param userPrompt   当前这条用户消息（已经拼上检索到的资料）
+     */
+    public String chatWithHistory(String systemPrompt,
+                                  List<Map<String, String>> history,
+                                  String userPrompt) {
+
+        List<Map<String, String>> messages = new ArrayList<>();
+
+        if (systemPrompt != null && !systemPrompt.isBlank()) {
+            messages.add(Map.of("role", "system", "content", systemPrompt));
+        }
+        if (history != null) {
+            messages.addAll(history);
+        }
+        messages.add(Map.of("role", "user", "content", userPrompt));
+
+        return send(messages);
+    }
+
+    /** 真正发 HTTP 请求的地方。上面三个方法最终都走这里。 */
+    private String send(List<Map<String, String>> messages) {
 
         if (apiKey == null || apiKey.isBlank()) {
             log.warn("DEEPSEEK_API_KEY 未设置");
@@ -57,17 +101,12 @@ public class LlmClient {
         }
 
         try {
-            List<Map<String, String>> messages = new ArrayList<>();
-            if (systemPrompt != null && !systemPrompt.isBlank()) {
-                messages.add(Map.of("role", "system", "content", systemPrompt));
-            }
-            messages.add(Map.of("role", "user", "content", userPrompt));
-
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("model", model);
             payload.put("messages", messages);
             payload.put("stream", false);
-            payload.put("temperature", 0.3);
+            payload.put("temperature", 0.3);   // 越低越保守，减少编造
+
             String json = objectMapper.writeValueAsString(payload);
 
             HttpRequest request = HttpRequest.newBuilder()
