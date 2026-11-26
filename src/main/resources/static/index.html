@@ -282,7 +282,9 @@
       html += '<button class="chip" type="button">' +
                 '<span class="t">' + esc(c.title) + '</span>' +
                 '<span class="m">' + esc(c.category || '') + ' · 相关度 ' + esc(c.score) + '</span>' +
-                '<span class="s">' + esc(c.snippet) + '</span>' +
+                '<span class="s">' + esc(c.snippet) +
+                  (c.sourceNote ? '<br><br>来源：' + esc(c.sourceNote) : '') +
+                '</span>' +
               '</button>';
     }
     return html + '</div>';
@@ -296,6 +298,7 @@
                  '<div class="' + noticeCls + '">' + esc(data.notice) + '</div>' +
                  renderCitations(data.citations) +
                  '<div class="meta">耗时 ' + (data.latencyMs || 0) + ' ms' +
+                   ' · 约 ¥' + Number(data.costYuan || 0).toFixed(4) +
                    (conversationId ? ' · 会话 ' + conversationId : '') + '</div>' +
                '</div>';
     addRow(html, false);

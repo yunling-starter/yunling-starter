@@ -4,11 +4,28 @@
 # 默认使用 h2 配置：零安装、开箱即用，适合第 1—7 周开发。
 # 第 8 周部署前，把 spring.profiles.active 改成 mysql。
 # ============================================================
+
+# 大模型配置
+# ${DEEPSEEK_API_KEY:} 的含义：读环境变量 DEEPSEEK_API_KEY，读不到就用空字符串。
+# 密钥永远不写在这个文件里 —— 一旦提交到 Git，几分钟内就会被盗刷。
 llm:
   base-url: https://api.deepseek.com
   model: deepseek-chat
   api-key: ${DEEPSEEK_API_KEY:}
   timeout-seconds: 60
+  # 单价，单位：元 / 百万 token。
+  # ⚠️ 下面是占位值，必须去 DeepSeek 官网「模型与价格」页面核对后改成实际价格。
+  #    价格调整时只改这里，不用改代码。
+  price:
+    input-per-million: 0.5
+    output-per-million: 2.0
+
+# 应用自身的配置
+app:
+  rate-limit:
+    # 每个 IP 每天最多几次模型调用（问答和行程规划共用一个额度池）。
+    # 100 次大约对应几毛钱到一两块钱，上线演示够用。
+    daily-per-ip: 100
 
 server:
   port: 8080

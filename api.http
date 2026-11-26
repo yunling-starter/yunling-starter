@@ -42,5 +42,9 @@ POST http://127.0.0.1:8080/api/chat
 Content-Type: application/json
 
 {"question": "量子计算机的原理"}
+
 ### 9 会话列表
 GET http://127.0.0.1:8080/api/conversations
+
+### 10 会话详情（把 1 改成实际 id）
+GET http://127.0.0.1:8080/api/conversations/1/messages

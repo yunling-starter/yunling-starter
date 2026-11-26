@@ -3,6 +3,8 @@ package com.kmu.yunling.controller;
 import com.kmu.yunling.service.PlanRequest;
 import com.kmu.yunling.service.PlanResult;
 import com.kmu.yunling.service.PlanService;
+import com.kmu.yunling.service.RateLimitService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,38 +16,33 @@ import java.util.Map;
 /**
  * 行程规划接口。
  *
- * 请求：
- *   POST /api/plan
- *   {
- *     "days": 4,
- *     "startCity": "丽江",
- *     "budget": 4000,
- *     "companions": "带父母",
- *     "interests": "自然风光,少走路",
- *     "mustVisit": "玉龙雪山,丽江古城"
- *   }
- *
- * 返回：
- *   {
- *     "content": "## Day 1 · ……（Markdown 文本）",
- *     "citations": [...],
- *     "grounded": true,
- *     "notice": "……",
- *     "latencyMs": 12345
- *   }
+ * 一次行程规划消耗的 token 比一次问答多得多（要生成整份日程），
+ * 所以这里的限流额度和问答共用同一个池子 —— 防止有人反复点「重新生成」刷爆账单。
  */
 @RestController
 @RequestMapping("/api")
 public class PlanController {
 
     private final PlanService planService;
+    private final RateLimitService rateLimitService;
 
-    public PlanController(PlanService planService) {
+    public PlanController(PlanService planService, RateLimitService rateLimitService) {
         this.planService = planService;
+        this.rateLimitService = rateLimitService;
     }
 
     @PostMapping("/plan")
-    public Map<String, Object> plan(@RequestBody Map<String, Object> body) {
+    public Map<String, Object> plan(@RequestBody Map<String, Object> body,
+                                    HttpServletRequest request) {
+
+        String ip = clientIp(request);
+        if (!rateLimitService.tryAcquire(ip)) {
+            Map<String, Object> err = new LinkedHashMap<>();
+            err.put("code", 429);
+            err.put("message", "今天的体验额度已用完（每个 IP 每天 "
+                    + rateLimitService.getDailyLimit() + " 次），明天再来试试吧。");
+            return err;
+        }
 
         int days = intOf(body.get("days"), 3);
         if (days < 1 || days > 10) {
@@ -83,7 +80,20 @@ public class PlanController {
                 ? PlanService.NOTICE_GROUNDED
                 : PlanService.NOTICE_FALLBACK);
         resp.put("latencyMs", result.latencyMs());
+        resp.put("costYuan", round6(result.costYuan()));
         return resp;
+    }
+
+    private String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
+    }
+
+    private double round6(double value) {
+        return Math.round(value * 1_000_000.0) / 1_000_000.0;
     }
 
     private int intOf(Object value, int fallback) {

@@ -85,10 +85,10 @@ public class PlanService {
         String userPrompt = buildUserPrompt(req, docs);
 
         long start = System.currentTimeMillis();
-        String content = llmClient.chat(systemPrompt, userPrompt);
+        LlmReply reply = llmClient.chat(systemPrompt, userPrompt);
         long latency = System.currentTimeMillis() - start;
 
-        return new PlanResult(content, citations, grounded, latency);
+        return new PlanResult(reply.content(), citations, grounded, latency, reply.costYuan());
     }
 
     /**
@@ -179,7 +179,7 @@ public class PlanService {
         for (ScoredDocument hit : docs) {
             Document doc = hit.document();
             list.add(new Citation(doc.getId(), doc.getTitle(), doc.getCategory(),
-                    hit.score(), truncate(doc.getContent(), 120)));
+                    hit.score(), truncate(doc.getContent(), 120), doc.getSourceNote()));
         }
         return list;
     }

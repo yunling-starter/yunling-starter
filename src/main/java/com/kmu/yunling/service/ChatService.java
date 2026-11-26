@@ -124,15 +124,16 @@ public class ChatService {
 
         // ---------- 5. 拼提示词，调模型（带上历史） ----------
         long start = System.currentTimeMillis();
-        String answer;
+        LlmReply reply;
         if (grounded) {
-            answer = llmClient.chatWithHistory(
+            reply = llmClient.chatWithHistory(
                     SYSTEM_PROMPT_GROUNDED, history, buildUserPrompt(hits, question));
         } else {
-            answer = llmClient.chatWithHistory(
+            reply = llmClient.chatWithHistory(
                     SYSTEM_PROMPT_FALLBACK, history, question);
         }
         long latency = System.currentTimeMillis() - start;
+        String answer = reply.content();
 
         // ---------- 6. 存模型的回答 ----------
         Message assistantMessage = new Message();
@@ -140,6 +141,7 @@ public class ChatService {
         assistantMessage.setRole("assistant");
         assistantMessage.setContent(answer);
         assistantMessage.setLatencyMs((int) latency);
+        assistantMessage.setCostYuan(java.math.BigDecimal.valueOf(reply.costYuan()));
         messageRepository.save(assistantMessage);
 
         // ---------- 7. 更新会话活跃时间 ----------
@@ -147,7 +149,7 @@ public class ChatService {
         conversationRepository.save(conversation);
 
         return new ChatResult(conversation.getId(), conversation.getTitle(),
-                question, answer, latency, citations, grounded);
+                question, answer, latency, citations, grounded, reply.costYuan());
     }
 
     /**
@@ -245,7 +247,7 @@ public class ChatService {
         for (ScoredDocument hit : hits) {
             Document doc = hit.document();
             list.add(new Citation(doc.getId(), doc.getTitle(), doc.getCategory(),
-                    hit.score(), truncate(doc.getContent(), 120)));
+                    hit.score(), truncate(doc.getContent(), 120), doc.getSourceNote()));
         }
         return list;
     }

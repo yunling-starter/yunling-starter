@@ -14,6 +14,22 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * 启动时把 seed/documents.json 同步进数据库。
+ *
+ * 【重要变化】从「只在空库时导入」改成「按标题同步」：
+ *   标题已存在 → 更新内容、分类、地区、来源
+ *   标题不存在 → 新增
+ *
+ * 这样 documents.json 就是唯一的数据源：
+ * 想加文档，改 JSON、重启，数据库自动跟上。
+ *
+ * 为什么用标题判断而不是 id？
+ *   因为 JSON 里没有 id —— id 是数据库生成的。标题是你唯一能稳定控制的标识。
+ *
+ * 已知局限：从 JSON 里删掉的文档，数据库里不会自动删除。
+ * 要删就去 h2-console 手动 DELETE。
+ */
 @Component
 public class DocumentSeedLoader implements CommandLineRunner {
 

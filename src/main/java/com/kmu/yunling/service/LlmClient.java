@@ -21,15 +21,16 @@ import java.util.Map;
 /**
  * 大模型客户端。
  *
- * 这一版新增 chatWithHistory：支持带历史对话的调用。
+ * 这一版新增：解析返回里的 usage，折算成本。
  *
- * 大模型的 messages 数组长这样：
- *   [ {role:system,   content:"你是……"},
- *     {role:user,     content:"大理怎么玩"},
- *     {role:assistant,content:"大理可以……"},
- *     {role:user,     content:"那住宿呢"} ]      ← 模型看到前面两轮，才知道"那"指大理
+ * DeepSeek 的响应里有一段：
+ *   "usage": { "prompt_tokens": 812, "completion_tokens": 356, "total_tokens": 1168 }
  *
- * 没有历史时，模型每一轮都是「失忆」的 —— 这也是之前「多轮是假的」的原因。
+ * 以前我们只取了 choices[0].message.content，把 usage 丢掉了，
+ * 所以 costYuan 永远是 0 —— 项目里能看到花钱，但算不出来花了多少。
+ *
+ * 单价写在 application.yml 里，不写死在代码里。原因：
+ *   模型价格会调整，改配置就行，不用改代码重新打包。
  */
 @Service
 public class LlmClient {
@@ -43,41 +44,45 @@ public class LlmClient {
     private final String model;
     private final Duration timeout;
 
+    /** 输入单价，单位：元 / 百万 token。 */
+    private final double inputPricePerMillion;
+
+    /** 输出单价，单位：元 / 百万 token。 */
+    private final double outputPricePerMillion;
+
     public LlmClient(ObjectMapper objectMapper,
                      @Value("${llm.api-key:}") String apiKey,
                      @Value("${llm.base-url:https://api.deepseek.com}") String baseUrl,
                      @Value("${llm.model:deepseek-chat}") String model,
-                     @Value("${llm.timeout-seconds:60}") int timeoutSeconds) {
+                     @Value("${llm.timeout-seconds:60}") int timeoutSeconds,
+                     @Value("${llm.price.input-per-million:0.5}") double inputPricePerMillion,
+                     @Value("${llm.price.output-per-million:2.0}") double outputPricePerMillion) {
         this.objectMapper = objectMapper;
         this.apiKey = apiKey;
         this.baseUrl = baseUrl;
         this.model = model;
         this.timeout = Duration.ofSeconds(timeoutSeconds);
+        this.inputPricePerMillion = inputPricePerMillion;
+        this.outputPricePerMillion = outputPricePerMillion;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
     }
 
     /** 最简形式：只发一个问题，不设系统提示词，不带历史。 */
-    public String chat(String question) {
+    public LlmReply chat(String question) {
         return chatWithHistory(null, List.of(), question);
     }
 
     /** 带系统提示词、不带历史。行程规划用它。 */
-    public String chat(String systemPrompt, String userPrompt) {
+    public LlmReply chat(String systemPrompt, String userPrompt) {
         return chatWithHistory(systemPrompt, List.of(), userPrompt);
     }
 
-    /**
-     * 完整形式：系统提示词 + 历史对话 + 当前问题。
-     *
-     * @param systemPrompt 规则和角色，可以是 null
-     * @param history      历史消息（已经按时间正序排好），不传就传 List.of()
-     * @param userPrompt   当前这条用户消息（已经拼上检索到的资料）
-     */
-    public String chatWithHistory(String systemPrompt,
-                                  List<Map<String, String>> history,
-                                  String userPrompt) {
+    /** 完整形式：系统提示词 + 历史对话 + 当前问题。 */
+    public LlmReply chatWithHistory(String systemPrompt,
+                                    List<Map<String, String>> history,
+                                    String userPrompt) {
 
         List<Map<String, String>> messages = new ArrayList<>();
 
@@ -93,11 +98,12 @@ public class LlmClient {
     }
 
     /** 真正发 HTTP 请求的地方。上面三个方法最终都走这里。 */
-    private String send(List<Map<String, String>> messages) {
+    private LlmReply send(List<Map<String, String>> messages) {
 
         if (apiKey == null || apiKey.isBlank()) {
             log.warn("DEEPSEEK_API_KEY 未设置");
-            return "【配置缺失】没有读到环境变量 DEEPSEEK_API_KEY。设置后需要重启 IDEA 才生效。";
+            return LlmReply.textOnly(
+                    "【配置缺失】没有读到环境变量 DEEPSEEK_API_KEY。设置后需要重启 IDEA 才生效。");
         }
 
         try {
@@ -105,7 +111,7 @@ public class LlmClient {
             payload.put("model", model);
             payload.put("messages", messages);
             payload.put("stream", false);
-            payload.put("temperature", 0.3);   // 越低越保守，减少编造
+            payload.put("temperature", 0.3);
 
             String json = objectMapper.writeValueAsString(payload);
 
@@ -122,19 +128,43 @@ public class LlmClient {
 
             if (resp.statusCode() != 200) {
                 log.error("LLM 调用失败 status={} body={}", resp.statusCode(), resp.body());
-                return "【模型调用失败】HTTP " + resp.statusCode() + "，原因见后端控制台日志。";
+                return LlmReply.textOnly(
+                        "【模型调用失败】HTTP " + resp.statusCode() + "，原因见后端控制台日志。");
             }
 
             JsonNode root = objectMapper.readTree(resp.body());
+
             String content = root.path("choices").path(0).path("message").path("content").asText("");
-            return content.isBlank() ? "（模型返回了空内容）" : content;
+            if (content.isBlank()) {
+                content = "（模型返回了空内容）";
+            }
+
+            int promptTokens = root.path("usage").path("prompt_tokens").asInt(0);
+            int completionTokens = root.path("usage").path("completion_tokens").asInt(0);
+            double cost = calculateCost(promptTokens, completionTokens);
+
+            log.debug("模型调用完成 prompt={} completion={} cost={}元",
+                    promptTokens, completionTokens, String.format("%.6f", cost));
+
+            return new LlmReply(content, promptTokens, completionTokens, cost);
 
         } catch (java.net.http.HttpTimeoutException e) {
             log.error("LLM 调用超时", e);
-            return "【模型调用超时】超过 " + timeout.toSeconds() + " 秒没有返回，稍后重试。";
+            return LlmReply.textOnly(
+                    "【模型调用超时】超过 " + timeout.toSeconds() + " 秒没有返回，稍后重试。");
         } catch (Exception e) {
             log.error("LLM 调用异常", e);
-            return "【模型调用异常】" + e.getClass().getSimpleName() + "，详情见后端日志。";
+            return LlmReply.textOnly(
+                    "【模型调用异常】" + e.getClass().getSimpleName() + "，详情见后端日志。");
         }
+    }
+
+    /**
+     * 成本 = 输入 token × 输入单价 + 输出 token × 输出单价。
+     * 单价单位是「元/百万 token」，所以要除以 1_000_000。
+     */
+    private double calculateCost(int promptTokens, int completionTokens) {
+        return (promptTokens / 1_000_000.0) * inputPricePerMillion
+                + (completionTokens / 1_000_000.0) * outputPricePerMillion;
     }
 }

@@ -172,7 +172,9 @@
       html += '<button class="cite" type="button">' +
                 '<span class="t">资料' + (i + 1) + '《' + esc(c.title) + '》</span>' +
                 '<span class="m">' + esc(c.category || '') + ' · 相关度 ' + esc(c.score) + '</span>' +
-                '<span class="s">' + esc(c.snippet) + '</span>' +
+                '<span class="s">' + esc(c.snippet) +
+                  (c.sourceNote ? '<br><br>来源：' + esc(c.sourceNote) : '') +
+                '</span>' +
               '</button>';
     }
     citesEl.innerHTML = html;
@@ -209,7 +211,8 @@
         noticeEl.textContent = data.notice || '';
         planEl.textContent = data.content || '';
         renderCites(data.citations);
-        metaEl.textContent = '耗时 ' + (data.latencyMs || 0) + ' ms · 参考了 ' +
+        metaEl.textContent = '耗时 ' + (data.latencyMs || 0) + ' ms · 约 ¥' +
+                             Number(data.costYuan || 0).toFixed(4) + ' · 参考了 ' +
                              ((data.citations || []).length) + ' 篇资料';
         result.style.display = 'block';
         result.scrollIntoView({ behavior: 'smooth', block: 'start' });

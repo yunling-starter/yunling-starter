@@ -14,6 +14,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 会话查询接口。
+ *
+ * 两个接口：
+ *   GET /api/conversations              → 会话列表
+ *   GET /api/conversations/{id}/messages → 某个会话的全部消息
+ *
+ * 注意 @PathVariable：它把 URL 路径里 {id} 那一段取出来，转成 Long。
+ * 访问 /api/conversations/3/messages，id 就是 3。
+ */
 @RestController
 @RequestMapping("/api")
 public class ConversationController {
@@ -27,9 +37,11 @@ public class ConversationController {
         this.messageRepository = messageRepository;
     }
 
+    /** 会话列表，最近的排最前。 */
     @GetMapping("/conversations")
     public List<Map<String, Object>> list() {
         List<Map<String, Object>> result = new ArrayList<>();
+
         for (Conversation c : conversationRepository.findAllByOrderByUpdatedAtDesc()) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", c.getId());
@@ -41,12 +53,14 @@ public class ConversationController {
         return result;
     }
 
+    /** 某个会话的全部消息，按时间正序。 */
     @GetMapping("/conversations/{id}/messages")
     public Map<String, Object> messages(@PathVariable Long id) {
 
         Map<String, Object> resp = new LinkedHashMap<>();
 
-        Conversation conversation = conversationRepository.findById(id).orElse(null);
+        // 先确认会话存在，否则返回 404 语义的错误（这一版仍是 HTTP 200 + code）
+        var conversation = conversationRepository.findById(id).orElse(null);
         if (conversation == null) {
             resp.put("code", 404);
             resp.put("message", "会话不存在：" + id);

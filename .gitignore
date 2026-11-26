@@ -28,6 +28,3 @@ Thumbs.db
 *.local.yml
 application-local.yml
 secrets.properties
-.codeartsdoer/
-
-eval/eval_result.csv
